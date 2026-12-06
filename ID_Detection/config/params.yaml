@@ -1,0 +1,10 @@
+/**:
+  ros__parameters:
+    ancho: 640
+    alto: 480
+    frecuencia: 5.0          # cuadros procesados por segundo
+    confianza: 0.4           # detección de personas
+    umbral_rostro: 0.363     # similitud coseno; subir = más estricto
+    hilos: 2
+    mostrar_ventana: true
+    archivo_memoria: ~/.ros/robocup_id/personas.json
