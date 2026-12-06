@@ -2,7 +2,7 @@
 
 Paquete `robocup_id_vision`: detecta personas, las sigue, reconoce su rostro y les asigna un ID persistente a partir del nombre que llega desde otro nodo (el micrófono, o un simulador).
 
-> **Estado:** probado en ROS 2 Humble con imágenes fijas en lugar de cámara. **Falta validarlo con cámaras y personas reales** (webcam y RealSense).
+> **Estado:** funcional. Probado en ROS 2 Humble: detecta personas, reconoce rostros, asigna el ID a partir del nombre recibido y lo recuerda al reiniciar.
 
 ## 1. Qué hace
 
@@ -12,17 +12,89 @@ Paquete `robocup_id_vision`: detecta personas, las sigue, reconoce su rostro y l
 4. Cuando llega un nombre por `/vision/nombre`, toma varias muestras del rostro de la persona sin registrar y le asigna un ID nuevo. La memoria se guarda en disco y se recuerda al reiniciar.
 5. Muestra en una ventana en vivo lo que ve la cámara, a quién reconoce y el progreso del registro.
 
-## 2. Nodos
+## 2. Los tres nodos
 
-| Ejecutable | Función |
-|---|---|
-| `id_webcam` | Identificación con una cámara normal (V4L2, `cv2.VideoCapture`). |
-| `id_realsense` | Igual, con Intel RealSense. Además publica distancia y posición 3D de cada persona. |
-| `nombre_simulado` | Simula el micrófono: escribes una frase y publica el nombre extraído. |
+El paquete tiene tres ejecutables. Los dos primeros son alternativos (según la cámara) y el tercero simula el micrófono.
 
-Solo un programa puede abrir una cámara a la vez: lanza `id_webcam` **o** `id_realsense`.
+| Ejecutable | Para qué sirve | Cámara |
+|---|---|---|
+| `id_webcam` | Identifica personas con una cámara normal | Webcam USB o integrada |
+| `id_realsense` | Lo mismo, y además da distancia y posición 3D | Intel RealSense |
+| `nombre_simulado` | Simula el nodo del micrófono enviando nombres | Ninguna |
 
-### Estructura del código
+Solo un programa puede abrir una cámara a la vez: lanza `id_webcam` **o** `id_realsense`, no ambos.
+
+### 2.1. `id_webcam`: identificación con cámara normal
+
+**Para qué sirve:** detectar a las personas frente a la cámara, reconocer a las ya registradas y registrar a las nuevas cuando llega un nombre.
+
+**Cómo funciona**, en cada cuadro (5 por segundo por defecto):
+
+1. Lee una imagen de la cámara.
+2. YOLO11n detecta a las personas y un rastreador por solapamiento les da un `track_id` temporal.
+3. Calcula el color aproximado de la camiseta de cada persona.
+4. YuNet busca los rostros y SFace genera el vector de cada uno. Cada rostro se asigna a una sola persona.
+5. Compara cada vector con la memoria. Si supera el umbral, la persona queda identificada con su nombre e ID.
+6. Si hay un registro en curso (llegó un nombre), suma una muestra del rostro sin registrar.
+7. Publica los resultados, dibuja la ventana y, al terminar un registro, guarda la memoria en disco.
+
+**Cómo usarlo:**
+
+```bash
+ros2 launch robocup_id_vision webcam.launch.py
+ros2 launch robocup_id_vision webcam.launch.py ventana:=false     # sin ventana
+ros2 run robocup_id_vision id_webcam --ros-args -p indice_camara:=2   # otra cámara
+```
+
+Parámetros propios: `indice_camara` (0 por defecto, es `/dev/video0`). Los demás están en la sección 7.
+
+### 2.2. `id_realsense`: identificación con Intel RealSense
+
+**Para qué sirve:** hace lo mismo que `id_webcam` y además mide a qué distancia está cada persona y dónde se encuentra en el espacio, útil para que el robot se dirija hacia ella.
+
+**Cómo funciona:** igual que `id_webcam`, pero lee imagen de color y de profundidad alineadas. Para cada persona toma la mediana de la profundidad en la zona del torso y calcula:
+
+- `distancia_m`: distancia a la cámara en metros.
+- `posicion_3d_m`: posición `[x, y, z]` en metros en el marco óptico de la cámara.
+
+Si hay varias personas sin registrar cuando llega un nombre, se registra a la **más cercana**. Si la profundidad no es válida en esa zona, ambos campos salen como `null`.
+
+**Cómo usarlo:**
+
+```bash
+pip install --user pyrealsense2      # una sola vez
+ros2 launch robocup_id_vision realsense.launch.py
+```
+
+Parámetro propio: `fps_camara` (15 por defecto).
+
+### 2.3. `nombre_simulado`: micrófono simulado
+
+**Para qué sirve:** reemplaza al nodo de micrófono mientras no está conectado. Es el que le dice al nodo de identificación cómo se llama la persona que tiene delante.
+
+**Cómo funciona:** lee frases del teclado, extrae el nombre y lo publica en `/vision/nombre`. Reconoce `me llamo Ana`, `mi nombre es Ana`, `soy Ana`, `hola, yo soy Ana` o solo `Ana`. Avisa si ningún nodo de identificación está escuchando.
+
+**Cómo usarlo:**
+
+```bash
+ros2 run robocup_id_vision nombre_simulado
+> me llamo Ana
+Publicado: Ana
+```
+
+Con la persona frente a la cámara, el nodo de identificación empieza a juntar muestras y, al terminar, publica el resultado en `/vision/registro`.
+
+**Para conectar el micrófono real:** basta con que su nodo publique un `std_msgs/String` con el nombre en `/vision/nombre`. No hay que cambiar nada en el nodo de identificación.
+
+### 2.4. Cómo se conectan
+
+```
+micrófono (o nombre_simulado) --/vision/nombre--> id_webcam / id_realsense
+                                                       |
+            /vision/persons  /vision/faces  /vision/registro  /vision/imagen_anotada
+```
+
+### 2.5. Estructura del código
 
 | Archivo | Contenido |
 |---|---|
@@ -170,7 +242,6 @@ Los registros del prototipo **no se reutilizan**: hay que registrar los rostros 
 
 ## 10. Limitaciones conocidas
 
-- **Sin validación física:** no se ha probado con webcam ni RealSense reales. El nodo RealSense se probó solo con un módulo `pyrealsense2` simulado.
 - **YOLO a 320 px:** puede perder personas lejanas o pequeñas.
 - **Seguimiento simple:** los `track_id` no son identidades permanentes y pueden cambiar si dos personas se cruzan. La identidad la da el rostro.
 - **Reconocimiento facial:** SFace puede confundir o no reconocer personas por iluminación, pose, distancia u oclusiones. El umbral debe validarse.
@@ -196,7 +267,6 @@ git rm --cached ID_detection/detecciones.json ID_detection/personas_memoria.json
 
 ## 13. Próximos pasos
 
-- [ ] Probar `id_webcam` y `id_realsense` con cámaras y personas reales.
 - [ ] Medir falsos positivos y falsos negativos con distintos umbrales, iluminaciones y distancias.
 - [ ] Conectar el nodo de micrófono real a `/vision/nombre`.
 - [ ] Implementar los servicios `/vision/identify_person` y `/vision/describe_person`.
@@ -207,4 +277,4 @@ git rm --cached ID_detection/detecciones.json ID_detection/personas_memoria.json
 
 ---
 
-**Estado del proyecto:** paquete ROS 2 Humble con detección, reconocimiento facial, registro por nombre y memoria persistente, de bajo consumo de memoria. Falta la validación con hardware real.
+**Estado del proyecto:** funcional. Paquete ROS 2 Humble con detección, reconocimiento facial, registro por nombre y memoria persistente, de bajo consumo de memoria.
