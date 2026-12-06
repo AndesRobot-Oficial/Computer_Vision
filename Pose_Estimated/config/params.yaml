@@ -1,0 +1,9 @@
+detector_postura:
+  ros__parameters:
+    topic_imagen: /camera/color/image_raw   # verifica con: ros2 topic list
+    angulo_de_pie_min: 140.0                # >= => de pie
+    angulo_sentado_max: 130.0               # <= => sentado
+    lado: right                             # right | left
+    visibilidad_minima: 0.5                 # descarta landmarks poco visibles
+    mostrar_ventana: false                  # true solo si hay pantalla
+    publicar_imagen_anotada: true
