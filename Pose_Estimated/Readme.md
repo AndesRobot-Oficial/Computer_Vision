@@ -1,4 +1,4 @@
-# postura_vision
+# Postura_vision
 
 Paquete de **ROS 2 Humble** que detecta si una persona está **de pie** o **sentada** a partir de una cámara (webcam o Intel RealSense), usando **MediaPipe Pose**. Hace parte del trabajo de Visión Computacional del equipo RoboCup@Home.
 
