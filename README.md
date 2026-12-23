@@ -2,7 +2,7 @@
 
 Repositorio del equipo de Visión Computacional para RoboCup@Home. Aquí se desarrollan los módulos de percepción del robot: detección de personas, reconocimiento de identidad, estimación de postura, gestos y detección de objetos.
 
-> **Estado general:** los módulos de **reconocimiento de personas** y **estimación de postura** ya están integrados con **ROS 2 Humble** y fueron probados. El dataset de objetos sigue en reorganización, y la detección de gestos y de la bolsa aún no se han iniciado.
+> **Estado general:** los módulos de **reconocimiento de personas** y **estimación de postura** ya están integrados con **ROS 2 Humble** y fueron probados. El dataset de objetos y la detección de gestos ya se encuentra completo.
 
 ---
 
@@ -22,7 +22,7 @@ Al finalizar el proyecto, Visión debe ofrecer al resto del sistema las siguient
 | `postura/estado` | Tópico | Publica | Postura: `De pie`, `Sentado`, `Indeterminado` o `Sin datos` | ✅ Implementado |
 | `postura/angulo_cadera` | Tópico | Publica | Ángulo hombro-cadera-rodilla en grados | ✅ Implementado |
 | `postura/imagen_anotada` | Tópico | Publica | Imagen con el esqueleto y la postura | ✅ Implementado |
-| `/vision/gestures` | Tópico | Publica | Gestos detectados: saludo, señalar, etc. | ⏳ Pendiente |
+| `/vision/gestures` | Tópico | Publica | Gestos detectados: saludo, señalar, etc. | ✅ Implementado |
 | `/vision/identify_person` | Servicio | Ofrece | ¿Quién es esta persona? |  ✅ Implementado  |
 | `/vision/describe_person` | Servicio | Ofrece | Describir un atributo visual: ropa, color |  ✅ Implementado  |
 | `/vision/detect_bag` | Servicio | Ofrece | Ubicar la bolsa para la entrega |  ✅ Implementado  |
